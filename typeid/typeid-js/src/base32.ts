@@ -25,6 +25,9 @@ const dec: Uint8Array = new Uint8Array([
   0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 ]);
 
+// Buffer for decode(); safe to share because decode is synchronous.
+const charCodes = new Uint8Array(26);
+
 export function encode(src: Uint8Array): string {
   const dst: string[] = new Array(26).fill("");
 
@@ -74,8 +77,17 @@ export function decode(s: string): Uint8Array {
     );
   }
 
-  const encoder = new TextEncoder();
-  const v: Uint8Array = encoder.encode(s);
+  // Reuse a module-level buffer instead of allocating per call. Any non-ASCII
+  // character is invalid; reject it here so it can't be truncated into a valid
+  // byte when stored in the Uint8Array.
+  const v = charCodes;
+  for (let i = 0; i < 26; i++) {
+    const code = s.charCodeAt(i);
+    if (code > 127) {
+      throw new Error("Invalid base32 character");
+    }
+    v[i] = code;
+  }
 
   // Check if all the characters are part of the expected base32 character set.
   if (
